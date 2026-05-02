@@ -1,57 +1,56 @@
-// 1. Sistema de cobrança engessado
-class SistemaCobrancaStripe {
-    cobrar(usuarioId: string, valorTokens: number): void {
-        console.log(`Cobrando R$${valorTokens} via Stripe do usuário ${usuarioId}`);
+// 
+
+// DIP: Criado uma interface para que o sistema não dependa de uma implementação específica (Stripe)
+interface IServicoPagamento {
+    cobrar(usuarioId: string, valor: number): void;
+}
+
+// SRP: Classe com a única responsabilidade de lidar com o Stripe
+class SistemaCobrancaStripe implements IServicoPagamento {
+    cobrar(usuarioId: string, valor: number): void {
+        console.log(`Cobrando R$${valor} via Stripe do usuário ${usuarioId}`);
     }
 }
 
-// 2. Interface "Faz-Tudo"
 interface IModelosIA {
     gerarTexto(prompt: string): string;
     gerarImagem(prompt: string): string;
     gerarAudio(prompt: string): string;
 }
 
-// 3. A classe principal que gerencia tudo
 class AssistenteOmniIA implements IModelosIA {
     public nomeModelo: string;
+    private servicoPagamento: IServicoPagamento; // Agora usamos a interface
 
-    constructor(nomeModelo: string) {
+    // DIP: Recebe o serviço de pagamento pelo construtor (Injeção de Dependência)
+    constructor(nomeModelo: string, pagamento: IServicoPagamento) {
         this.nomeModelo = nomeModelo;
+        this.servicoPagamento = pagamento;
     }
 
-    // Processador central cheio de condicionais
     processarRequisicaoUsuario(prompt: string, tipo: string): void {
         console.log(`Iniciando processamento com ${this.nomeModelo}...`);
 
         if (tipo === "TEXTO") {
-            this.gerarTexto(prompt);
+            console.log(this.gerarTexto(prompt));
         } else if (tipo === "IMAGEM") {
-            this.gerarImagem(prompt);
+            console.log(this.gerarImagem(prompt));
         } else if (tipo === "AUDIO") {
-            this.gerarAudio(prompt);
+            console.log(this.gerarAudio(prompt));
         } else {
-            throw new Error("Tipo de IA não suportado pelo sistema.");
+            throw new Error("Tipo de IA não suportado.");
         }
-       
-        // Finaliza cobrando o usuário direto aqui
-        this.registrarCobranca(1.50);
+        
+        // SRP: A classe apenas chama o serviço, ela não sabe mais como cobrar
+        this.servicoPagamento.cobrar("user_999", 1.50);
     }
 
-    gerarTexto(prompt: string): string {
-        return `[Texto Gerado]: Respondendo ao prompt: ${prompt}`;
-    }
-
-    gerarImagem(prompt: string): string {
-        return `[Imagem Gerada]: URL da imagem baseada em: ${prompt}`;
-    }
-
-    gerarAudio(prompt: string): string {
-        return `[Áudio Gerado]: Arquivo de voz para: ${prompt}`;
-    }
-
-    registrarCobranca(valor: number): void {
-        const stripe = new SistemaCobrancaStripe();
-        stripe.cobrar("user_999", valor);
-    }
+    gerarTexto(prompt: string): string { return `[Texto]: ${prompt}`; }
+    gerarImagem(prompt: string): string { return `[Imagem]: URL para ${prompt}`; }
+    gerarAudio(prompt: string): string { return `[Áudio]: Arquivo para ${prompt}`; }
 }
+
+// Para testar:
+const pagamento = new SistemaCobrancaStripe();
+const omni = new AssistenteOmniIA("ChatGPT-4", pagamento);
+omni.processarRequisicaoUsuario("Olá mundo", "TEXTO");
